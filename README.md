@@ -14,8 +14,8 @@ itself stays readable Python. The readable source travels with the entry's trans
 Written from scratch for this competition (no third-party engine, no copied code):
 
 - a 0x88 board with an incremental evaluation: material, piece-square tables, a bishop-pair
-  bonus, doubled and isolated pawn penalties, and a phase-weighted king term that brings the
-  king out once the pawns are gone;
+  bonus, a pawn-shield term for the king's safety, and a phase-weighted king term that brings
+  the king out once the pawns are gone;
 - iterative-deepening negamax with alpha-beta, principal-variation search, a transposition
   table, null-move pruning, late-move reductions, killer moves, aspiration windows and a
   capture/promotion quiescence search that also answers checks;
