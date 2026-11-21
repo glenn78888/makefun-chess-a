@@ -1,80 +1,2 @@
-# tiny-chess-01 starter (MIT, see LICENSE): a working entry to start from.
-# It plays every game of the gauntlet through the env at MAKEFUN_ENV_URL:
-# POST /game {} serves the game in play, POST /move {game, move} plays a
-# move, and the loop ends when the env answers status "done".
-#
-# Its chess is one line deep: of the legal moves the env lists, it plays the
-# one that captures the most valuable piece, read from the FEN. Ties go, in
-# order, to the better promotion, the cheaper moving piece, then the first
-# move in UCI order. No clock and no random: the same position always gets
-# the same move, so the trial's replay matches.
-#
-# Make it stronger with a real search under a fixed node or depth budget,
-# never a clock. The rule: this file is the whole engine, at most 4,096
-# bytes as committed, Python 3.13 standard library only.
-
-import json
-import os
-import sys
-import urllib.error
-import urllib.request
-
-ENV_URL = os.environ.get("MAKEFUN_ENV_URL") or sys.exit("MAKEFUN_ENV_URL is not set")
-
-# Piece values by FEN letter, case-insensitive. The king is never captured;
-# its 100 only ranks it last as the moving piece.
-VALUE = {"p": 1, "n": 3, "b": 3, "r": 5, "q": 9, "k": 100}
-
-
-def post(path, body):
-    """POST a JSON body to the env and return its JSON answer."""
-    req = urllib.request.Request(
-        ENV_URL + path,
-        data=json.dumps(body).encode(),
-        headers={"content-type": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(req) as res:
-            return json.load(res)
-    except urllib.error.HTTPError as e:
-        sys.exit(f"{path}: HTTP {e.code} {e.read().decode(errors='replace')}")
-
-
-def board_of(fen):
-    """The FEN's pieces as {square: letter}, e.g. {"e1": "K", "e8": "k"}."""
-    board = {}
-    for i, row in enumerate(fen.split()[0].split("/")):
-        file = 0
-        for c in row:
-            if c.isdigit():
-                file += int(c)
-            else:
-                board["abcdefgh"[file] + str(8 - i)] = c
-                file += 1
-    return board
-
-
-def choose(fen, legal):
-    """The legal UCI move that takes the most, with the fixed tie-break."""
-    board = board_of(fen)
-
-    def rank(move):
-        mover = board[move[:2]].lower()
-        victim = board.get(move[2:4])
-        if victim is None and mover == "p" and move[0] != move[2]:
-            victim = "p"  # en passant: the pawn taken is beside the target
-        taken = VALUE[victim.lower()] if victim else 0
-        promo = VALUE[move[4]] if len(move) == 5 else 0
-        return (-taken, -promo, VALUE[mover], move)
-
-    return min(legal, key=rank)
-
-
-while True:
-    g = post("/game", {})
-    if g["status"] == "done":
-        break
-    while g["status"] == "your_move":
-        g = post("/move", {"game": g["game"], "move": choose(g["fen"], g["legal_moves"])})
-    print(f"game {g['game']}: {g['outcome']} by {g['reason']}", file=sys.stderr)
-print(f"done: {g.get('wins')} won, {g.get('draws')} drawn, {g.get('losses')} lost", file=sys.stderr)
+#coding:l1
+import lzma;exec(lzma.decompress('\0 \0\0õ\0\0\0\0\0\0\x004œ%Å¯^´Ìû•2i%]ÆÞæéSŽCk1ºHYi››cp.ü—	!‡K„‘$’ý÷˜HzHòMrjØ1óykÖf(¯ùñµŒ^°\róŠkœxûäœê$\nó1ƒR9ônIo¢•dc>ù½V„Âû•Ra_ûôK¯Ïï#ÜºPZ²MŠuBFÁýþìé£`Ž¡ÍÃ²ðï\'aìXIÑ“V[äþCô-ZíD™·êYâüfÂc×þ\nEE»„³ö– ‘ôì>Új}HG(lK(æ9©œÕ:†ÌÆò„™þ&åÖ\n&öóÆÈ¢À«5çûÂ\'¿z½õˆñâEçßJ¯ÄÂûG“ò¡C\0*L\0ìEët2\'ä^¬+×žO„Ñ,ãî‚[“©Y©÷ÿW¦5dÆ;ûÂ47­~èÊQ»ì9ª‡ïëº½Òô0n­XŽÕ¸¥²ú–o\'Ó0ÒA¹ZÞ»Ã@aRnü“‘þÁáÓð\'=8¥mÓÞšK10D®^Hý«ÂÌ‡¨Ë)r’æ35Zm£·(v(×®•;‰Él“Nˆ·Â&™–ˆRoµ"+W°tÄ#njÙá¨\'qfæ­Íïay÷§\\ÿ¨W¶\n-$‘‰7V`5‰øÁfÑ-š‰ß[fœ"Si×GFT48wŒ]­âAKYc·FvOGZ3ÅŒ‡ªµhe€!,]Ÿ¥~(Â]•‡›´Ü"væ¾«‚Ž¡ŽCÐÃ¢|8qÅ–êtÝõ]öÝ¡éÜ(4QC*3LYg<µn—¯<Åƒsi¢(\0<®·>TPŒ.©ÐLx>ÿÌ[6Ù(ÆG\nÊû.ªQ %%¤Qx´Cœ”çW9bà&R`XWQ¤G>Ë\'àšŸ•ô,Eí‚°`à?ä‹ø*ÁÁåïf‚7F©£"ªfiÛª\\ÿÒ`õzú–éàð`Tñl÷/7®<§tNˆb§µ~mC%Î€Ù@ËJÚø€çÝ§ãL¬©|ÌâÉÊ¶‚»%ÄåÈ)Þ+¼¨kÁ¢¾W¬‹ö…Jþåés%¦ÊHÐÕÛjn¤^™‹È‘]	¥ƒÑ‹½íÑqT  ÃÒr\0„\0¸ÞüƒçlÚØwxz¹õ½Uõ=Hâ[¼\\®±ÿµs©lãºªËaØ—¤Þ¸ÈçêŽ¨÷¿óŽõë¢¢âáôÙ3¶l;rà=¯*‡^’%ÆN×ËÇ6‰²¢:«˜À½u¿½F°‘›‡¾Z¹:cùx»¢âDôy@ax-=¹Ù,)ŽA´Qõ©½\\0ièÔîî\n"ìZ$.pl<ùñÛ>+ØÔ²"Ð»Ê$\'•R}»#U3Ù!Š#vÄsr<R/Yq¯í0!¨ÀÎu´—þ,k4Ëòð­¨ºzç’£?¼;7¶Ûaz,x|à5ÑïÿíIÂ‡„)Ö©û@Öò·Åunù5¸.<Ý—î\0„¸Û€­ÙÕ¹ÈãÔ`O—c=+ñaÐÛ`Uuv9Þ‹P2¶]×.»³Ìž4!¥×‹ƒ°B08•ó/ÁR|Ù\nXz¥+ccaÒa¯§¦‚™±çŸÏW‰[x/¢{o>Dõæ‰Ûäª—ûÎN\rÀy4ßÏ}ÄÑºòA»óù|·^ççyÂY³1³ðW…Af²7f”I®Rù\'¶Â¿SƒG[äƒ=cÜVV<<Â"ÌÅ¯°wn¶½®DÂðŒ\'÷c®¼G®&”±Ëb£°:—É*îc«~‰ù’²Œ·l•ëWdÞ¯Õ&ŠÃÎÒH­è·Wn†œAÉgŠÙÿ?O¡(u^~f‹u¤{/_1Ü÷@ð˜iñöV™ÆP¼­K\0Ö;õ$`EëV\0§þ^n„›éìº è`†{â¤!mT@¦ï£“üaùÉâªŠ;	`.æ(šPÔêmæ¹Û¤NúréÒ V¢Ë\n¹ípíöXDÄ–UÐ±÷G²ëËÕ·È}K\\f©¿ÒÊ¢\ru¶ýÇÇ2qïÂÜI\\P„GŒ˜\ndoj*z8zeBÅî$„»	«DH|ù{Í2#)«E³br·òi 4«ÍÿÇo1:§—.%rñë6em	*CƒÇ‰7;“ðú"-»ø7Öà\'ZH\'D’†kÐÉ#uÿ˜{ô/±:mäh„ù(ïwÍX¹Ý”ÛiW3?cVˆÓõ6«i"yWmÇ\rÅy’þú]~¬„wêÓ(ËbÖÇVfÜBe¤w¬(d2ñ—6_¸êš÷ž	é‡·\\Þáä¶¨i=Ågå|¹™(LçþO\rýúJ*»ák5ld+\n:PË²œF¦‡KØ@i7[b´-PëHNQ.oj€Ê”éFôÝ´°	á÷±!àNr¯Kyw-v:Û/±Üï²£õ2‚‚:\\;´Æœ8°ÜäÒ^Yl‰Œ7„þñNd±é£^º…ÏË2mQü¥`|½Ú¦¶^e”õßqlìg¦´‡vøÖ1“ö.úì@”ùêÑªÅ 8¹·%í·ŠK½·cùâq›4Ë7ÍÔ°bõÀ=+¡]¼®•Áó`>$Ø8âÎ°\\Èkþu2:XÏ¨^îf¦_ÞqŸ¤+&8æq‹&rËvÉ]žÆp[!mA2Ñ²(jÃ2¨qº€§m{„[uÙàÅmºgxÌT2ld­C^	=íÞ¢˜fµãiŠáÁ£âòïæ¼¢WŠ÷ŽÎŸÞÅCúo‰…¶çÇÒ¿RÓja—vùÝ£ÎÄyŸŸý-ÈÓ-¥‹ÜÏîˆ±˜‹‚B‚_v»°|r½²ÛgŽ\re=Ù¡&˜ÌÙÓ1µè jÏdý}-Ž(Aþ{\\ËñŽ«œ Š"Bb«$tÚ÷µú²ì¹ ÝËNo&‚+~áV¿pÖ=€åúÒÀ‹‚ß1…_‘¦3FèäIC×aÝ_á]Æ¬75wø\'t­Ë)óÅ/Ï«”ú7@˜¶A8”Î»¾Ë0èo{Kè9µ•D«£EPÉéßß÷¸ãhÐ”€o–¦ïÉf k¶ï¿5eÑùÐ÷S\0°ý¤±31‹/êå\\./hÇÊ]ùÀ·ÞÚB\0WJRmw‘þø“\nRÕpyµàú\r,eë3/@\nMP…Û´Ø¦¥ÉÅjtár¥m»FÅ¤èÐúûØVü‹6	èXÕˆ/ë¬¤uxuc³{“¯ñp4ÑIÓl ÷´‰OÀ3ÅP8Ýö`@Æq°Œòø§>K«ÅÊ¸D?(öÐ€§™xú‰©ÀY ÈW’Ä?Ï·ˆ2ùVy¼3[^ø7å}X;¾­¥dé.èþ„$"9ˆ/&³¾„“ù.ëŠ®†÷*I] uˆ{z—Õ†ˆ·R)%Vƒzt3B%žžË\nlÙ§"¼Xw•~‹e°úÁÚÖ©Û@\'F›Gž…ÖƒqZé=@•’nÄ`ÙÛU BB³œ©¡*0€‰ttŽ\\êDFz1a‘ë´]<ùÊÛ•jÁ{­Æ}AEá‚úEtÓü®³j]® ñyº°|odœQ4«sæê*Š¬p%âÛ:™X¬º–eŠ"5ëV>ým²‡Æ¡ÎB˜l}T7$ö®Ïcx…ï†¸I]L!)—HêOåÜ{°;.Ê·Ë}²dÁ«¶­ÖR›\nnXe~R[‰Êª«{­O\'¢Î¤ºñ7 {·s¸€, þyGxÙ×ºZU—	„‰ìzîˆÇ¸å‡Ñ3l¨}•Úã]a $R—H2ã\rû\'ÉèD]·uó*°Ú°ÿjhø×°“L¾þ»9®tY,D•V§¯o¿x>§d"ÒÇá9-èPÕÙ7äg©î°Mà“_¾[à4.\\Ž¹«Ým¢r9\\50´X;ÅmÃò²Ãî\\Ø’@êEp`ç|gTò4ä%¥ð»n@…Ê¾¾ã\rå@éSüT%GÇÑ56ÎÙ?¾¿eY-Å<8€2",‚dÜ×ŸŸÏÕ7îÌRˆÂý¬Ì6cD·%K`\r·ZPí;<\'ë0…LÜXÏb6\'Yæwù…ÔMBÂ\\÷NîL“•™„ÔJà·\'A5¸›ü*³Ws…tWßK}ÚÙßGc`õ‡¤ò?bõl=/ž5h#ˆAÙªóKÚd½"ÃPKü\0Œ8 8,qÔ{Êt<>H9¼e"8š{šŒ\0êts_Mÿl3ù¯{6öˆZÂD`ËñÀ×m»\nC&òçRQœAH°R'.encode('l1')))
